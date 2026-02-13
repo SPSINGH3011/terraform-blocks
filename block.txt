@@ -1,0 +1,273 @@
+
+# 1️⃣ Data Block (data)
+
+A **data block** is used to fetch information about existing resources that are already created outside your Terraform code.
+
+👉 It does NOT create resources.
+👉 It only reads existing resources.
+
+
+### ✅ Azure Example: Read Existing Resource Group
+
+Assume the Resource Group is already created in Azure.
+
+
+data "azurerm_resource_group" "existing_rg" {
+  name = "rg-prod"
+}
+
+
+Now you can use it:
+
+resource "azurerm_storage_account" "sa" {
+  name                     = "prodstorage123"
+  resource_group_name      = data.azurerm_resource_group.existing_rg.name
+  location                 = data.azurerm_resource_group.existing_rg.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
+}
+
+
+### 💡 When to use in real project?
+
+* When networking team already created VNet
+* When security team created Key Vault
+* When using existing ACR in AKS project
+
+
+
+# 2️⃣ Output Block (output)
+
+An **output block** is used to display values after Terraform apply.
+
+👉 It shows information like IP address, storage name, etc.
+
+
+### ✅ Azure Example
+
+
+output "storage_account_name" {
+  value = azurerm_storage_account.sa.name
+}
+
+
+After `terraform apply`, you will see:
+
+
+storage_account_name = prodstorage123
+
+# 3️⃣ Output Block vs Data Block
+
+| Data Block                   | Output Block            |
+| - | -- |
+| Reads existing resource      | Displays value          |
+| Used inside configuration    | Shown after apply       |
+| Example: fetch existing VNet | Example: show public IP |
+
+👉 Data = Read
+👉 Output = Print
+
+
+
+# 4️⃣ Local Block (locals)
+
+`locals` block is used to define reusable values inside Terraform.
+
+It reduces duplication.
+
+
+### ✅ Azure Example
+
+
+locals {
+  location = "Central India"
+  env      = "dev"
+}
+
+resource "azurerm_resource_group" "rg" {
+  name     = "rg-${local.env}"
+  location = local.location
+}
+
+
+👉 Instead of writing location multiple times, we use local.
+
+
+
+# 5️⃣ Moved Block (moved)
+
+
+
+Used when you rename or move a resource in Terraform configuration.
+
+It tells Terraform:
+👉 “This resource is same, just renamed.”
+
+Prevents recreation.
+
+
+
+### ✅ Example
+
+Old:
+
+
+resource "azurerm_resource_group" "rg1" {
+
+
+New:
+
+
+resource "azurerm_resource_group" "rg_new" {
+
+
+Add:
+
+
+moved {
+  from = azurerm_resource_group.rg1
+  to   = azurerm_resource_group.rg_new
+}
+
+
+👉 Without this, Terraform destroys and recreates.
+
+
+
+# 6️⃣ Lifecycle Block (lifecycle)
+
+
+
+Controls how Terraform handles resource creation & deletion.
+
+
+
+### ✅ Azure Example (Prevent Deletion)
+
+
+resource "azurerm_resource_group" "rg" {
+  name     = "critical-rg"
+  location = "Central India"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+
+Now if someone runs `terraform destroy` ❌
+Terraform will throw error.
+
+
+
+### Other lifecycle options:
+
+* `create_before_destroy = true`
+* `ignore_changes = [tags]`
+
+
+
+# 7️⃣ Null Block (null_resource)
+
+
+
+Used to run scripts or commands.
+
+It does not create Azure resource.
+
+
+
+### ✅ Example: Run Local Script
+
+
+resource "null_resource" "example" {
+  provisioner "local-exec" {
+    command = "echo Hello Azure DevOps"
+  }
+}
+
+
+Used in real projects:
+
+* Run az cli commands
+* Trigger pipeline
+* Configure something after VM creation
+
+
+
+# 8️⃣ Dynamic Block (dynamic)
+
+
+
+Used to generate repeated nested blocks dynamically.
+
+Very useful when using loops inside resources.
+
+
+
+### ✅ Azure Example: NSG with Multiple Rules
+
+
+variable "ports" {
+  default = [80, 443, 22]
+}
+
+resource "azurerm_network_security_group" "nsg" {
+  name                = "example-nsg"
+  location            = "Central India"
+  resource_group_name = "rg-dev"
+
+  dynamic "security_rule" {
+    for_each = var.ports
+    content {
+      name                       = "rule-${security_rule.value}"
+      priority                   = 100 + security_rule.value
+      direction                  = "Inbound"
+      access                     = "Allow"
+      protocol                   = "Tcp"
+      source_port_range          = "*"
+      destination_port_range     = security_rule.value
+      source_address_prefix      = "*"
+      destination_address_prefix = "*"
+    }
+  }
+}
+
+
+👉 Instead of writing 3 rules manually, dynamic block creates them automatically.
+
+
+
+# 🎯 How You Should Practice in Azure
+
+Since you are working on **Landing Zone + AKS + Terraform projects**, practice like this:
+
+1. Create RG using locals
+2. Fetch existing VNet using data
+3. Create NSG using dynamic block
+4. Use lifecycle prevent_destroy for prod RG
+5. Use output to print public IP
+6. Rename resource and use moved block
+7. Use null_resource to run az CLI command
+
+
+
+# 🔥 Interview Tip (Spoken Style)
+
+If interviewer asks:
+
+**“What is data block?”**
+
+You say:
+
+> In Terraform, a data block is used to fetch information about existing Azure resources without creating them. For example, if the networking team has already created a VNet, I use a data block to reference it and deploy subnets or AKS into that existing VNet.
+
+
+
+If you want, next I can give you:
+
+* ✅ One complete mini Azure project combining all blocks
+* ✅ Interview Q&A version
+* ✅ Practice lab step-by-step for Azure
+
+Tell me what you want 🚀
